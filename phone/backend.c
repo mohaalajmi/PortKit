@@ -44,3 +44,5 @@ const uint32_t *studio_frame(uint8_t buttons,int16_t *sound,size_t *count){
     *count=cyc_audio_read(sound,2048);
     return cyc_frame_argb();
 }
+const char    *cyc_native_program_name = NULL;  /* no PRG ROM check */
+const uint32_t cyc_native_cart_hash = 0;

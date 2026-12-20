@@ -29,7 +29,7 @@ for size in [120,180]:
 meta=dict(CFBundleDisplayName='Port Kit',CFBundleName='PortKit',
  CFBundleIdentifier='com.mohaalajmi.portkit',CFBundleExecutable='PortKit',
  CFBundlePackageType='APPL',CFBundleInfoDictionaryVersion='6.0',
- CFBundleShortVersionString='1.2.0',CFBundleVersion='3',MinimumOSVersion='15.0',
+ CFBundleShortVersionString='2.0.0',CFBundleVersion='4',MinimumOSVersion='15.0',
  CFBundleSupportedPlatforms=['iPhoneOS'],LSRequiresIPhoneOS=True,
  UIDeviceFamily=[1],UIRequiredDeviceCapabilities=['arm64'],
  UILaunchScreen={},UIRequiresFullScreen=True,UIStatusBarHidden=True,
@@ -46,7 +46,7 @@ title.update(CFBundleDisplayName='Game',CFBundleName='Game',CFBundleExecutable='
 (app/'Info.plist').write_bytes(plistlib.dumps(meta))
 for name,path in [('NESRecomp','LICENSE'),('TriCNES','runner/cyc/LICENSE.TriCNES'),('emu2413','runner/cyc/vendor/emu2413/LICENSE')]:
     shutil.copyfile(framework/path,app/(name+'-LICENSE.txt'))
-ipa=root/'PortKit-1.2.ipa'
+ipa=root/'PortKit-2.0-preview.ipa'
 with zipfile.ZipFile(ipa,'w',zipfile.ZIP_DEFLATED) as z:
     for f in sorted(app.iterdir()):
         if f.is_file(): z.write(f,str(f.relative_to(root)))

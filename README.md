@@ -1,4 +1,4 @@
-# PortKit · 1.2
+# PortKit · 2.0 preview
 
 أداة للآيفون تحوّل ملفات NES المتوافقة إلى تطبيقات IPA مستقلة. اختر ملف NES أو ZIP يحتوي على لعبة واحدة، اكتب اسم اللعبة وصدّر التطبيق. تحتاج توقيع الأداة وكل لعبة قبل التثبيت. لا توجد ألعاب مرفقة.
 
@@ -24,8 +24,18 @@ PortKit patches a prebuilt ARM64 template with an operand and a branch to a comp
 
 ## Build
 
-On macOS with Xcode and Python 3, run `bash build.sh` from a clean checkout. The script verifies the pinned dependency, builds both iPhone targets, packages `build/PortKit-1.2.ipa` and runs synthetic cartridge tests against the template and host runtime. Tests do not execute iOS UI or ARM64 template code. In GitHub Actions, download PortKit-unsigned after a successful run.
+On macOS with Xcode and Python 3, run `bash build.sh` from a clean checkout. The script verifies the pinned dependency, builds both iPhone targets, packages `build/PortKit-2.0-preview.ipa` and runs synthetic cartridge tests against the template and host runtime. Tests do not execute iOS UI or ARM64 template code. In GitHub Actions, download PortKit-unsigned after a successful run.
 
 ## Third-party code
 
 Uses [NESRecomp v0.5.0](https://github.com/mstan/nesrecomp/tree/v0.5.0) under PolyForm Noncommercial. See upstream terms before use or redistribution. Packages include license notices for NESRecomp, TriCNES and emu2413. No Apple SDK, signing keys or game files are included.
+
+## 2.0 developer preview
+
+تصدير IPA متاح لألعاب NES المتوافقة فقط. يفحص التطبيق ترويسات ملفات GB وGBC وGBA وSMS وGG مباشرة دون ضغط. لا توجد محركات تشغيل أو تصدير لهذه الأجهزة في هذا الفرع.
+
+- Select a compatible NES file, then optionally pick a JPEG or PNG from Files. Icons are cropped to a square. Selecting another game resets the image.
+- Open ☰ inside a newly exported game to save or restore one local checkpoint. Saving replaces the old checkpoint. Keep the same build and app installation. This is separate from battery-backed cartridge support.
+- Connecting an extended gamepad hides touch controls except ☰. Disconnecting restores them. The menu allows a manual override.
+- Raw file inspection accepts up to 32 MiB. ZIP import remains NES-only (4 MiB archive limit). Header detection is heuristic. Some homebrew or headerless games may not be recognized.
+- Host tests verify checkpoint round trips for all five NES boards and synthetic header recognition for the five additional systems. Device testing remains pending.

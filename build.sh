@@ -10,8 +10,8 @@ mkdir -p upstream "$app"
 tar xzf core.tgz --strip-components=1 -C upstream
 python3 phone/gen.py
 d=upstream/runner/cyc
-src=(upstream/runner/src/mod_function_hooks.c phone/run.c phone/instructions.c)
-for f in cpu6502 hw_machine hw_mapper hw_fds hw_fds_audio hw_fds_hle vendor/emu2413/emu2413 hw_ppu hw_apu hw_palette cyc_trace cyc_ring cyc_ramview cyc_hooks cyc_mod; do
+src=(upstream/runner/src/mod_savestate.c upstream/runner/src/mod_function_hooks.c phone/run.c phone/instructions.c)
+for f in cpu6502 hw_machine hw_mapper hw_fds hw_fds_audio hw_fds_hle vendor/emu2413/emu2413 hw_ppu hw_apu hw_palette cyc_trace cyc_ring cyc_ramview cyc_hooks cyc_mod cyc_state; do
  src+=("$d/$f.c")
 done
 common=(-O2 -ffunction-sections -fdata-sections -I"$d" -Iupstream/runner/include -Iupstream/common -Iphone)
@@ -47,3 +47,4 @@ ioslink "$app/PortKit" build/Builder.o
 python3 phone/kit.py build upstream
 cc "${common[@]}" -DHOST "$gc" "${src[@]}" tests/check.c -lz -lm -o build/check
 for m in 0 2 3 7 66; do build/check "$m"; done
+cc -Iphone tests/platform.c -o build/platform && build/platform

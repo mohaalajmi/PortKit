@@ -2,6 +2,7 @@
 #import <AVFoundation/AVFoundation.h>
 
 #import <GameController/GameController.h>
+#include "cyc_state.h"
 int begin_game(void);
 static unsigned fault;
 void missing(unsigned pc){fault=pc+1;}
@@ -22,7 +23,7 @@ const uint32_t *studio_frame(uint8_t,int16_t*,size_t*);
     AVAudioEngine *engine;
     AVAudioPlayerNode *speaker;
     AVAudioFormat *format;
-    BOOL paused,run,fit,hidden;
+    BOOL paused,run,fit,hidden,connected;
     NSInteger opacity,sizePreset;
     double last,credit;
     int rate;
@@ -127,9 +128,21 @@ const uint32_t *studio_frame(uint8_t,int16_t*,size_t*);
     if(sender.tag==10){run=!run;keys[10].layer.borderColor=(run?UIColor.yellowColor:UIColor.whiteColor).CGColor;return;}
     [self stop:YES];
     UIAlertController *menu=[UIAlertController alertControllerWithTitle:@"التحكم" message:@"× و ○ للقفز   •   □ للركض   •   △ لتثبيت الركض" preferredStyle:UIAlertControllerStyleAlert];
-    NSArray *actions=@[fit?@"ملء الشاشة":@"نسبة 4:3", @"تغيير الشفافية", @"تغيير حجم الأزرار",hidden?@"إظهار الأزرار":@"إخفاء الأزرار",@"إعادة اللعبة",@"متابعة"];
+    NSArray *actions=@[fit?@"ملء الشاشة":@"نسبة 4:3", @"تغيير الشفافية", @"تغيير حجم الأزرار",hidden?@"إظهار الأزرار":@"إخفاء الأزرار",@"إعادة اللعبة",@"حفظ التقدم",@"استرجاع الحفظ",@"متابعة"];
     for(NSInteger i=0;i<actions.count;i++){
         [menu addAction:[UIAlertAction actionWithTitle:actions[i] style:i==4?UIAlertActionStyleDestructive:UIAlertActionStyleDefault handler:^(UIAlertAction *action){
+            if(i==5||i==6){
+                NSString *folder=NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory,NSUserDomainMask,YES).firstObject;
+                [NSFileManager.defaultManager createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:nil];
+                const char *path=[folder stringByAppendingPathComponent:@"slot1.state"].fileSystemRepresentation;
+                char error[256]={0};
+                BOOL ok=self->rate&&path&&(i==5?(!fault&&cyc_state_save_file(path,error,sizeof error)):cyc_state_load_file(path,error,sizeof error));
+                if(ok&&i==6){fault=0;self->caption.hidden=YES;self->credit=0;self->last=0;}
+                NSString *msg=ok?(i==5?@"تم حفظ التقدم":@"تم استرجاع الحفظ"):(i==5?@"تعذّر الحفظ":@"لا يوجد حفظ متوافق");
+                UIAlertController *result=[UIAlertController alertControllerWithTitle:msg message:nil preferredStyle:UIAlertControllerStyleAlert];
+                [result addAction:[UIAlertAction actionWithTitle:@"حسنًا" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a){if(!fault&&self->rate)[self stop:NO];}]];
+                [self presentViewController:result animated:YES completion:nil];return;
+            }
             if(i==4){[self boot];return;}
             if(i==0)self->fit=!self->fit;
             if(i==1)self->opacity=(self->opacity+1)%3;
@@ -144,11 +157,19 @@ const uint32_t *studio_frame(uint8_t,int16_t*,size_t*);
     [self presentViewController:menu animated:YES completion:nil];
 }
 -(void)draw:(CADisplayLink*)link{
+    GCExtendedGamepad *g=nil;
+    for(GCController *controller in GCController.controllers)if((g=controller.extendedGamepad))break;
+    if(connected!=(g!=nil)){
+        connected=g!=nil;hidden=connected;directions=0;run=NO;
+        for(UIButton *key in keys)key.highlighted=NO;
+        keys[10].layer.borderColor=UIColor.whiteColor.CGColor;
+        [self.view setNeedsLayout];
+    }
     if(paused||!rate)return;
     credit+=last?MIN(.05,link.timestamp-last)*rate:1;
     last=link.timestamp;if(credit<.99999)return;
     uint8_t b=directions|(run?64:0);if(keys[11].highlighted)b|=128;for(int i=0;i<4;i++)if(keys[i].highlighted)b|=128>>i;
-    GCExtendedGamepad *g=GCController.controllers.firstObject.extendedGamepad;
+
     if(g){
         if(g.buttonA.pressed)b|=128;if(g.buttonX.pressed)b|=64;
         if(g.leftShoulder.pressed)b|=32;if(g.buttonMenu.pressed)b|=16;

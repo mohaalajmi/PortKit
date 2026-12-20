@@ -2,12 +2,15 @@
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #include "writer.h"
 #include "offset.h"
+#include "platform.h"
 static UIColor *color(unsigned c){return [UIColor colorWithRed:(c>>16)/255. green:((c>>8)&255)/255. blue:(c&255)/255. alpha:1];}
 @interface Builder : UIViewController<UIDocumentPickerDelegate>{
  UITextField *titleField;
  UILabel *info,*feedback;
  UIButton *export;
  NSData *cart;
+ UIImage *icon;
+ UIButton *iconButton;
 }
 @end
 @implementation Builder
@@ -29,23 +32,29 @@ static UIColor *color(unsigned c){return [UIColor colorWithRed:(c>>16)/255. gree
  UIScrollView *scroll=[UIScrollView new];scroll.frame=self.view.bounds;
  scroll.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;
  scroll.delaysContentTouches=NO;scroll.keyboardDismissMode=UIScrollViewKeyboardDismissModeOnDrag;[self.view addSubview:scroll];
- UILabel *tag=[self label:@"PORT KIT    /    NES" size:14 tint:0x75f4c1];tag.textAlignment=NSTextAlignmentLeft;
- info=[self label:@"اختر NES أو ZIP، أو شاركه من تطبيق الملفات إلى Port Kit." size:16 tint:0xafc3dc];
+ UILabel *tag=[self label:@"PORT KIT    /    2.0 PREVIEW" size:14 tint:0x75f4c1];tag.textAlignment=NSTextAlignmentLeft;
+ info=[self label:@"فحص GB وGBC وGBA وSMS وGG • التصدير متاح لألعاب NES المتوافقة فقط." size:16 tint:0xafc3dc];
  titleField=[UITextField new];titleField.backgroundColor=color(0x182338);titleField.layer.cornerRadius=14;
  titleField.textAlignment=NSTextAlignmentCenter;titleField.textColor=UIColor.whiteColor;
  titleField.font=[UIFont systemFontOfSize:19 weight:UIFontWeightSemibold];
  titleField.returnKeyType=UIReturnKeyDone;titleField.clearButtonMode=UITextFieldViewModeWhileEditing;
  [titleField addTarget:self action:@selector(done) forControlEvents:UIControlEventEditingDidEndOnExit];
  [titleField.heightAnchor constraintEqualToConstant:54].active=YES;
+ iconButton=[self button:@"اختيار صورة الأيقونة" tag:2];
  export=[self button:@"إنشاء ومشاركة IPA" tag:1];export.enabled=NO;export.alpha=.42;
  feedback=[self label:@"التحويل محلي على جهازك. وقّع كل لعبة قبل تثبيتها." size:14 tint:0x9db4d3];
- UIStackView *v=[[UIStackView alloc] initWithArrangedSubviews:@[tag,[self label:@"حوّل لعبتك" size:35 tint:0xffffff],[self label:@"ملف IPA مستقل لكل لعبة NES متوافقة" size:16 tint:0xb1c2d7],[self button:@"اختيار اللعبة من الملفات" tag:0],info,[self label:@"اسم اللعبة على الشاشة الرئيسية" size:14 tint:0x75f4c1],titleField,export,feedback,[self label:@"NROM  •  UxROM  •  CNROM  •  AxROM  •  GxROM" size:12 tint:0x92a6c1]]];
+ UIStackView *v=[[UIStackView alloc] initWithArrangedSubviews:@[tag,[self label:@"حوّل لعبتك" size:35 tint:0xffffff],[self label:@"ملف IPA مستقل لكل لعبة NES متوافقة" size:16 tint:0xb1c2d7],[self button:@"اختيار اللعبة من الملفات" tag:0],info,[self label:@"اسم اللعبة على الشاشة الرئيسية" size:14 tint:0x75f4c1],titleField,iconButton,export,feedback,[self label:@"NROM  •  UxROM  •  CNROM  •  AxROM  •  GxROM" size:12 tint:0x92a6c1]]];
  v.spacing=19;v.axis=UILayoutConstraintAxisVertical;v.translatesAutoresizingMaskIntoConstraints=NO;[scroll addSubview:v];
  [NSLayoutConstraint activateConstraints:@[[v.topAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.topAnchor constant:28],[v.leadingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.leadingAnchor constant:22],[v.trailingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.trailingAnchor constant:-22],[v.widthAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.widthAnchor constant:-44],[v.bottomAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.bottomAnchor constant:-330]]];
 }
 -(void)done{[titleField resignFirstResponder];}
 -(void)press:(UIButton*)button{
  [self done];
+ if(button.tag==2){
+    if(icon){icon=nil;[iconButton setTitle:@"اختيار صورة الأيقونة" forState:UIControlStateNormal];return;}
+    UIDocumentPickerViewController *p=[[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypePNG,UTTypeJPEG] asCopy:YES];
+    p.view.tag=202;p.delegate=self;[self presentViewController:p animated:YES completion:nil];return;
+ }
  if(!button.tag){
     NSMutableArray *types=[NSMutableArray arrayWithObjects:UTTypeItem,UTTypeData,UTTypeZIP,nil];
     UTType *nes=[UTType typeWithFilenameExtension:@"nes"];
@@ -76,10 +85,16 @@ static UIColor *color(unsigned c){return [UIColor colorWithRed:(c>>16)/255. gree
         CGFloat edge=i==3?120:180;
         UIGraphicsBeginImageContextWithOptions(CGSizeMake(edge,edge),YES,1);
         [color(0x102134) setFill];UIRectFill(CGRectMake(0,0,edge,edge));
+        if(icon){
+          CGFloat scale=edge/MIN(icon.size.width,icon.size.height);
+          CGFloat w=icon.size.width*scale,h=icon.size.height*scale;
+          [icon drawInRect:CGRectMake((edge-w)/2,(edge-h)/2,w,h)];
+        }else{
         NSString *first=[[name substringWithRange:[name rangeOfComposedCharacterSequenceAtIndex:0]] uppercaseString];
         NSDictionary *attrs=@{NSFontAttributeName:[UIFont boldSystemFontOfSize:edge*.56],NSForegroundColorAttributeName:color(0x75f4c1)};
         CGSize s=[first sizeWithAttributes:attrs];
         [first drawAtPoint:CGPointMake((edge-s.width)/2,(edge-s.height)/2) withAttributes:attrs];
+        }
         data=UIImagePNGRepresentation(UIGraphicsGetImageFromCurrentImageContext());UIGraphicsEndImageContext();
       }else data=[NSData dataWithContentsOfFile:[bundle.bundlePath stringByAppendingPathComponent:paths[i]]];
       if(!data){feedback.text=@"أحد ملفات التصدير مفقود.";return;}
@@ -103,21 +118,27 @@ static UIColor *color(unsigned c){return [UIColor colorWithRed:(c>>16)/255. gree
  [self presentViewController:share animated:YES completion:nil];
 }
 -(void)documentPicker:(UIDocumentPickerViewController*)p didPickDocumentsAtURLs:(NSArray<NSURL*>*)urls{
+ if(p.view.tag==202&&urls.firstObject){
+    UIImage *photo=[UIImage imageWithContentsOfFile:urls.firstObject.path];
+    if(!photo||photo.size.width<1||photo.size.height<1||photo.size.width*photo.size.height>25000000){feedback.text=@"اختر صورة PNG أو JPEG أصغر من 25 ميغابكسل.";return;}
+    icon=photo;[iconButton setTitle:@"إزالة الصورة واستخدام الحرف الأول" forState:UIControlStateNormal];return;
+ }
  if(urls.firstObject)[self importGame:urls.firstObject];
 }
 -(void)importGame:(NSURL*)url{
  [self loadViewIfNeeded];
+ icon=nil;[iconButton setTitle:@"اختيار صورة الأيقونة" forState:UIControlStateNormal];
  BOOL scoped=[url startAccessingSecurityScopedResource];
  NSNumber *size=nil;[url getResourceValue:&size forKey:NSURLFileSizeKey error:nil];
  NSMutableData *bytes=[NSMutableData data];
- if(!size||size.unsignedLongLongValue<=4194304){
+ if(!size||size.unsignedLongLongValue<=INPUT_LIMIT){
     NSInputStream *stream=[NSInputStream inputStreamWithURL:url];
     [stream open];uint8_t buf[16384];NSInteger got=0;
-    while(bytes.length<=4194304 && (got=[stream read:buf maxLength:sizeof buf])>0)[bytes appendBytes:buf length:got];
+    while(bytes.length<=INPUT_LIMIT && (got=[stream read:buf maxLength:sizeof buf])>0)[bytes appendBytes:buf length:got];
     if(got<0)bytes.length=0;
     [stream close];
  }
- NSData *data=bytes.length<=4194304?bytes:nil;
+ NSData *data=bytes.length<=INPUT_LIMIT?bytes:nil;
  if(scoped)[url stopAccessingSecurityScopedResource];
  BOOL zip=data.length>=4&&rd(data.bytes)==0x04034b50;
  if(zip){
@@ -128,9 +149,14 @@ static UIColor *color(unsigned c){return [UIColor colorWithRed:(c>>16)/255. gree
  export.enabled=ok;export.alpha=ok?1:.42;
  titleField.text=ok?url.lastPathComponent.stringByDeletingPathExtension:@"";
  if(zip&&!data.length){info.text=@"تعذّر فك الضغط";feedback.text=@"استخدم ZIP بدون كلمة مرور يحتوي على ملف NES واحد فقط.";return;}
- if(!data.length){info.text=@"تعذّرت قراءة الملف";feedback.text=@"نزّل الملف على الجهاز أولًا وتأكد أن حجمه لا يتجاوز 4 MB.";return;}
+ if(!data.length){info.text=@"تعذّرت قراءة الملف";feedback.text=@"نزّل الملف على الجهاز أولًا وتأكد أن حجمه لا يتجاوز 32 MB.";return;}
  const unsigned char *h=data.bytes;
- if(data.length<16||memcmp(h,"NES\032",4)){info.text=@"هذا الملف ليس بصيغة NES";feedback.text=@"اختر ملف NES أو ZIP.";return;}
+ const char *system=platform(h,data.length);
+ if(system&&strcmp(system,"NES")){
+    info.text=[NSString stringWithFormat:@"%s  •  %lu KiB",system,(unsigned long)data.length/1024];
+    feedback.text=@"تم التعرف على الجهاز. تصدير IPA لهذا الجهاز غير متوفر في النسخة التجريبية.";return;
+ }
+ if(data.length<16||memcmp(h,"NES\032",4)){info.text=@"تعذّر تحديد الجهاز";feedback.text=@"اختر ملف اللعبة مباشرة. الضغط ZIP متاح لألعاب NES فقط.";return;}
  unsigned m=mapper(h);const char *kind=board(m);
  info.text=[NSString stringWithFormat:@"%s  •  Mapper %u  •  %@\nPRG %u KB    CHR %u KB",kind?kind:"Unknown",m,((h[7]&8?h[12]:h[9])&1)?@"PAL":@"NTSC",h[4]*16,h[5]*8];
  if(!ok){

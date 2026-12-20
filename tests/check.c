@@ -1,3 +1,4 @@
+#include "cyc_state.h"
 #include <assert.h>
 #include <stdio.h>
 #include "writer.h"
@@ -23,4 +24,9 @@ int main(int argc,char **argv){
  for(int i=0;i<3;i++)assert(studio_frame(0,sound,&count));
  printf("Mapper %u bank marker %u\n",m,cyc_cpu_ram()[0]);fflush(stdout);
  assert(cyc_run_native_cycles && cyc_cpu_ram()[0]==(m==2?2:m==7||m==66?3:1));
+ uint8_t *state=NULL;size_t len=0;char err[256]={0};
+ assert(cyc_state_save(&state,&len,err,sizeof err));
+ uint64_t before=cyc_cycle_count();studio_frame(0,sound,&count);
+ assert(cyc_cycle_count()>before);assert(!cyc_state_load(state,len-1,err,sizeof err));
+ assert(cyc_state_load(state,len,err,sizeof err));assert(cyc_cycle_count()==before);free(state);
 }
