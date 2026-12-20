@@ -1,0 +1,13 @@
+build/
+upstream/
+core.tgz
+phone/instructions.c
+phone/run.c
+phone/table.s
+phone/offset.h
+*.nes
+*.ipa
+*.zip
+*.p12
+*.mobileprovision
+.DS_Store
