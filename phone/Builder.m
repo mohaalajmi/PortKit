@@ -2,7 +2,7 @@
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #include "writer.h"
 #include "offset.h"
-#include "platform.h"
+#include "gbwriter.h"
 static UIColor *color(unsigned c){return [UIColor colorWithRed:(c>>16)/255. green:((c>>8)&255)/255. blue:(c&255)/255. alpha:1];}
 @interface Builder : UIViewController<UIDocumentPickerDelegate>{
  UITextField *titleField;
@@ -33,7 +33,7 @@ static UIColor *color(unsigned c){return [UIColor colorWithRed:(c>>16)/255. gree
  scroll.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;
  scroll.delaysContentTouches=NO;scroll.keyboardDismissMode=UIScrollViewKeyboardDismissModeOnDrag;[self.view addSubview:scroll];
  UILabel *tag=[self label:@"PORT KIT    /    2.0 PREVIEW" size:14 tint:0x75f4c1];tag.textAlignment=NSTextAlignmentLeft;
- info=[self label:@"فحص GB وGBC وGBA وSMS وGG • التصدير متاح لألعاب NES المتوافقة فقط." size:16 tint:0xafc3dc];
+ info=[self label:@"اختر ملف NES أو GB أو GBC. يدعم ZIP ألعاب NES فقط." size:16 tint:0xafc3dc];
  titleField=[UITextField new];titleField.backgroundColor=color(0x182338);titleField.layer.cornerRadius=14;
  titleField.textAlignment=NSTextAlignmentCenter;titleField.textColor=UIColor.whiteColor;
  titleField.font=[UIFont systemFontOfSize:19 weight:UIFontWeightSemibold];
@@ -43,7 +43,7 @@ static UIColor *color(unsigned c){return [UIColor colorWithRed:(c>>16)/255. gree
  iconButton=[self button:@"اختيار صورة الأيقونة" tag:2];
  export=[self button:@"إنشاء ومشاركة IPA" tag:1];export.enabled=NO;export.alpha=.42;
  feedback=[self label:@"التحويل محلي على جهازك. وقّع كل لعبة قبل تثبيتها." size:14 tint:0x9db4d3];
- UIStackView *v=[[UIStackView alloc] initWithArrangedSubviews:@[tag,[self label:@"حوّل لعبتك" size:35 tint:0xffffff],[self label:@"ملف IPA مستقل لكل لعبة NES متوافقة" size:16 tint:0xb1c2d7],[self button:@"اختيار اللعبة من الملفات" tag:0],info,[self label:@"اسم اللعبة على الشاشة الرئيسية" size:14 tint:0x75f4c1],titleField,iconButton,export,feedback,[self label:@"NROM  •  UxROM  •  CNROM  •  AxROM  •  GxROM" size:12 tint:0x92a6c1]]];
+ UIStackView *v=[[UIStackView alloc] initWithArrangedSubviews:@[tag,[self label:@"حوّل لعبتك" size:35 tint:0xffffff],[self label:@"NES   •   Game Boy   •   Game Boy Color" size:16 tint:0xb1c2d7],[self button:@"اختيار اللعبة من الملفات" tag:0],info,[self label:@"اسم اللعبة على الشاشة الرئيسية" size:14 tint:0x75f4c1],titleField,iconButton,export,feedback,[self label:@"NROM  •  UxROM  •  CNROM  •  AxROM  •  GxROM" size:12 tint:0x92a6c1]]];
  v.spacing=19;v.axis=UILayoutConstraintAxisVertical;v.translatesAutoresizingMaskIntoConstraints=NO;[scroll addSubview:v];
  [NSLayoutConstraint activateConstraints:@[[v.topAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.topAnchor constant:28],[v.leadingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.leadingAnchor constant:22],[v.trailingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.trailingAnchor constant:-22],[v.widthAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.widthAnchor constant:-44],[v.bottomAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.bottomAnchor constant:-330]]];
 }
@@ -65,9 +65,10 @@ static UIColor *color(unsigned c){return [UIColor colorWithRed:(c>>16)/255. gree
  }
  NSString *name=[titleField.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
  if(name.length<1||name.length>50){feedback.text=@"اكتب اسمًا من حرف إلى 50 حرفًا.";return;}
+ BOOL gb=gb_valid(cart.bytes,cart.length);
  NSBundle *bundle=NSBundle.mainBundle;
- NSMutableData *exe=[NSMutableData dataWithContentsOfFile:[bundle pathForResource:@"runtime" ofType:@"dat"]];
- if(!exe||!compileGame(exe.mutableBytes,exe.length,SLOT_OFFSET,cart.bytes,cart.length)){feedback.text=@"تعذر بناء اللعبة. تحقق من ملفات التطبيق.";return;}
+ NSMutableData *exe=[NSMutableData dataWithContentsOfFile:[bundle pathForResource:(gb?@"handheld":@"runtime") ofType:@"dat"]];
+ if(!exe||!(gb?gb_compile(exe.mutableBytes,exe.length,GB_OFFSET,cart.bytes,cart.length):compileGame(exe.mutableBytes,exe.length,SLOT_OFFSET,cart.bytes,cart.length))){feedback.text=@"تعذر بناء اللعبة. تحقق من ملفات التطبيق.";return;}
  NSMutableDictionary *meta=[NSMutableDictionary dictionaryWithContentsOfFile:[bundle pathForResource:@"title" ofType:@"plist"]];
  if(!meta){feedback.text=@"بيانات القالب ناقصة.";return;}
  meta[@"CFBundleDisplayName"]=name;
@@ -77,8 +78,9 @@ static UIColor *color(unsigned c){return [UIColor colorWithRed:(c>>16)/255. gree
  if(!plist){feedback.text=@"تعذر حفظ اسم اللعبة.";return;}
  NSArray *paths=@[@"Game",@"Info.plist",@"Game.bin",@"Icon60@2x.png",@"Icon60@3x.png",@"NESRecomp-LICENSE.txt",@"TriCNES-LICENSE.txt",@"emu2413-LICENSE.txt"];
  __attribute__((objc_precise_lifetime)) NSMutableArray *files=[@[exe,plist,cart] mutableCopy];__attribute__((objc_precise_lifetime)) NSMutableArray *names=[NSMutableArray array];
+ if(gb)paths=@[@"Game",@"Info.plist",@"Game.bin",@"Icon60@2x.png",@"Icon60@3x.png",@"SameBoy-LICENSE.txt"];
  Item items[8]={0};
- for(int i=0;i<8;i++){
+ for(int i=0;i<paths.count;i++){
     if(i>=3){
       NSData *data;
       if(i<5){
@@ -104,8 +106,8 @@ static UIColor *color(unsigned c){return [UIColor colorWithRed:(c>>16)/255. gree
     [names addObject:path];NSData *data=files[i];
     items[i]=(Item){path.UTF8String,data.bytes,data.length,0,0};
  }
- NSMutableData *z=[NSMutableData dataWithLength:4194304];
- size_t length=archive(z.mutableBytes,z.length,items,8);
+ NSMutableData *z=[NSMutableData dataWithLength:exe.length+cart.length+2097152];
+ size_t length=archive(z.mutableBytes,z.length,items,(unsigned)paths.count);
  (void)files.count;(void)names.count;
  if(!length){feedback.text=@"تعذّر تجميع الملف.";return;}
  z.length=length;
@@ -145,7 +147,7 @@ static UIColor *color(unsigned c){return [UIColor colorWithRed:(c>>16)/255. gree
     NSMutableData *raw=[NSMutableData dataWithLength:MAX_GAME];size_t len=extract(data.bytes,data.length,raw.mutableBytes);
     raw.length=len;data=raw;
  }
- BOOL ok=valid(data.bytes,data.length);cart=ok?data:nil;
+ BOOL ok=valid(data.bytes,data.length)||gb_valid(data.bytes,data.length);cart=ok?data:nil;
  export.enabled=ok;export.alpha=ok?1:.42;
  titleField.text=ok?url.lastPathComponent.stringByDeletingPathExtension:@"";
  if(zip&&!data.length){info.text=@"تعذّر فك الضغط";feedback.text=@"استخدم ZIP بدون كلمة مرور يحتوي على ملف NES واحد فقط.";return;}
@@ -154,6 +156,8 @@ static UIColor *color(unsigned c){return [UIColor colorWithRed:(c>>16)/255. gree
  const char *system=platform(h,data.length);
  if(system&&strcmp(system,"NES")){
     info.text=[NSString stringWithFormat:@"%s  •  %lu KiB",system,(unsigned long)data.length/1024];
+    if(ok){feedback.text=@"تصدير تجريبي • اختر الاسم والصورة ثم أنشئ التطبيق.";return;}
+    if(!strcmp(system,"Game Boy")||!strcmp(system,"Game Boy Color")){feedback.text=@"يلزم حجم مطابق للترويسة حتى 2 MiB وخرطوشة ROM أو MBC1 أو MBC3 أو MBC5 متوافقة.";return;}
     feedback.text=@"تم التعرف على الجهاز. تصدير IPA لهذا الجهاز غير متوفر في النسخة التجريبية.";return;
  }
  if(data.length<16||memcmp(h,"NES\032",4)){info.text=@"تعذّر تحديد الجهاز";feedback.text=@"اختر ملف اللعبة مباشرة. الضغط ZIP متاح لألعاب NES فقط.";return;}

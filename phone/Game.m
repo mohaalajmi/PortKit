@@ -2,7 +2,22 @@
 #import <AVFoundation/AVFoundation.h>
 
 #import <GameController/GameController.h>
+#ifdef PK_GB
+#define WIDTH 160
+#define HEIGHT 144
+#define ASPECT 10.0/9
+#define RATIO @"نسبة 10:9"
+bool pk_save(const char*,char*,size_t);
+bool pk_load(const char*,char*,size_t);
+#define cyc_state_save_file pk_save
+#define cyc_state_load_file pk_load
+#else
+#define WIDTH 256
+#define HEIGHT 240
+#define ASPECT 4.0/3
+#define RATIO @"نسبة 4:3"
 #include "cyc_state.h"
+#endif
 int begin_game(void);
 static unsigned fault;
 void missing(unsigned pc){fault=pc+1;}
@@ -88,7 +103,7 @@ const uint32_t *studio_frame(uint8_t,int16_t*,size_t*);
 -(void)viewDidLayoutSubviews{
     [super viewDidLayoutSubviews];
     CGRect bounds=self.view.bounds,safe=self.view.safeAreaLayoutGuide.layoutFrame;
-    CGFloat mid=CGRectGetMidX(bounds),h=CGRectGetHeight(bounds),w=MIN(h*4/3,CGRectGetWidth(bounds));
+    CGFloat mid=CGRectGetMidX(bounds),h=CGRectGetHeight(bounds),w=MIN(h*ASPECT,CGRectGetWidth(bounds));
     screen.frame=fit?CGRectMake(mid-w/2,0,w,h):bounds;
     caption.frame=CGRectMake(mid-130,h/2-20,260,40);
     CGFloat d=MIN(MIN(h*.16,CGRectGetWidth(safe)*.091),70)*(sizePreset==1?.85:sizePreset==2?1.12:1);
@@ -128,7 +143,7 @@ const uint32_t *studio_frame(uint8_t,int16_t*,size_t*);
     if(sender.tag==10){run=!run;keys[10].layer.borderColor=(run?UIColor.yellowColor:UIColor.whiteColor).CGColor;return;}
     [self stop:YES];
     UIAlertController *menu=[UIAlertController alertControllerWithTitle:@"التحكم" message:@"× و ○ للقفز   •   □ للركض   •   △ لتثبيت الركض" preferredStyle:UIAlertControllerStyleAlert];
-    NSArray *actions=@[fit?@"ملء الشاشة":@"نسبة 4:3", @"تغيير الشفافية", @"تغيير حجم الأزرار",hidden?@"إظهار الأزرار":@"إخفاء الأزرار",@"إعادة اللعبة",@"حفظ التقدم",@"استرجاع الحفظ",@"متابعة"];
+    NSArray *actions=@[fit?@"ملء الشاشة":RATIO, @"تغيير الشفافية", @"تغيير حجم الأزرار",hidden?@"إظهار الأزرار":@"إخفاء الأزرار",@"إعادة اللعبة",@"حفظ التقدم",@"استرجاع الحفظ",@"متابعة"];
     for(NSInteger i=0;i<actions.count;i++){
         [menu addAction:[UIAlertAction actionWithTitle:actions[i] style:i==4?UIAlertActionStyleDestructive:UIAlertActionStyleDefault handler:^(UIAlertAction *action){
             if(i==5||i==6){
@@ -192,10 +207,10 @@ const uint32_t *studio_frame(uint8_t,int16_t*,size_t*);
         }
     }
     if(!pixels)return;
-    CFDataRef data=CFDataCreate(NULL,(const UInt8*)pixels,256*240*4);
+    CFDataRef data=CFDataCreate(NULL,(const UInt8*)pixels,WIDTH*HEIGHT*4);
     CGDataProviderRef provider=CGDataProviderCreateWithCFData(data);
     CGColorSpaceRef colors=CGColorSpaceCreateDeviceRGB();
-    CGImageRef image=CGImageCreate(256,240,8,32,1024,colors,kCGBitmapByteOrder32Little|kCGImageAlphaNoneSkipFirst,provider,NULL,false,kCGRenderingIntentDefault);
+    CGImageRef image=CGImageCreate(WIDTH,HEIGHT,8,32,WIDTH*4,colors,kCGBitmapByteOrder32Little|kCGImageAlphaNoneSkipFirst,provider,NULL,false,kCGRenderingIntentDefault);
     screen.image=[UIImage imageWithCGImage:image];
     CGImageRelease(image);CGColorSpaceRelease(colors);CGDataProviderRelease(provider);CFRelease(data);
 }

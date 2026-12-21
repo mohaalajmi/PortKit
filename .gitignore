@@ -11,3 +11,5 @@ phone/offset.h
 *.p12
 *.mobileprovision
 .DS_Store
+gb/
+gb.tgz

@@ -13,5 +13,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: PortKit-unsigned
-          path: build/PortKit-2.0-preview.ipa
+          path: build/PortKit-2.0-beta1.ipa
           if-no-files-found: error

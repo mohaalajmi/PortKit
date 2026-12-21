@@ -42,9 +42,22 @@ test -n "$offset"
 echo "#define SLOT_OFFSET 0x$offset" >phone/offset.h
 cp build/Game "$app/runtime.dat"
 chmod 644 "$app/runtime.dat"
+source gbbuild.sh
 clang "${opts[@]}" -fobjc-arc -fblocks -c phone/Builder.m -o build/Builder.o
 ioslink "$app/PortKit" build/Builder.o
 python3 phone/kit.py build upstream
 cc "${common[@]}" -DHOST "$gc" "${src[@]}" tests/check.c -lz -lm -o build/check
 for m in 0 2 3 7 66; do build/check "$m"; done
 cc -Iphone tests/platform.c -o build/platform && build/platform
+cc -Iphone tests/export.c -lz -o build/export
+build/export
+python3 - <<'PY'
+import zipfile,plistlib
+with zipfile.ZipFile('build/check-export.ipa') as archive:
+    assert archive.testzip() is None
+    root='Payload/Game.app/'
+    assert archive.getinfo(root+'Game').external_attr>>16 & 0o111
+    assert plistlib.loads(archive.read(root+'Info.plist'))['CFBundleExecutable']=='Game'
+    assert len(archive.read(root+'Game.bin'))==32768
+    assert 'Lior Halphon' in archive.read(root+'SameBoy-LICENSE.txt').decode()
+PY
